@@ -13,7 +13,7 @@
 // =============================================================================
 
 import { execFile, execFileSync, spawn } from 'child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { homedir, tmpdir, userInfo } from 'os';
 import { join } from 'path';
 
@@ -170,14 +170,46 @@ export interface AgentDetection {
   authed: boolean;
   authMethod?: string; // e.g. "file" or "keychain" — never the secret itself
   ready: boolean;      // installed && authed
+  error?: string;
 }
 
 function resolvePath(bin: string): string | undefined {
+  if (bin === 'codex') {
+    const codexPath = resolveCodexCommand();
+    if (codexPath) return codexPath;
+  }
+  if (process.platform === 'win32') {
+    try {
+      const out = execFileSync('where.exe', [bin], { encoding: 'utf8' });
+      return out.split(/\r?\n/).map(line => line.trim()).find(Boolean) || undefined;
+    } catch {
+      return undefined;
+    }
+  }
   try {
     return execFileSync('command', ['-v', bin], { shell: '/bin/bash', encoding: 'utf8' }).trim() || undefined;
   } catch {
     try { return execFileSync('which', [bin], { encoding: 'utf8' }).trim() || undefined; } catch { return undefined; }
   }
+}
+
+function resolveCodexCommand(): string | undefined {
+  const override = (process.env.T3MP3ST_CODEX_COMMAND || '').trim();
+  if (override && existsSync(override)) return override;
+
+  const releaseRoot = join(agentHome(), '.codex', 'packages', 'standalone', 'releases');
+  try {
+    return readdirSync(releaseRoot)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map(name => join(releaseRoot, name, 'bin', process.platform === 'win32' ? 'codex.exe' : 'codex'))
+      .find(candidate => existsSync(candidate));
+  } catch {
+    return undefined;
+  }
+}
+
+function executableForSpec(spec: AgentSpec): string {
+  return spec.id === 'codex' ? (resolveCodexCommand() || spec.bin) : spec.bin;
 }
 
 function authState(spec: AgentSpec): { authed: boolean; method?: string } {
@@ -199,24 +231,51 @@ function detectOne(spec: AgentSpec): Promise<AgentDetection> {
     blurb: spec.blurb, invokeHint: spec.invokeHint,
   };
   return new Promise((resolve) => {
-    execFile(spec.bin, spec.versionArgs, { timeout: 8000 }, (err, stdout) => {
-      if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
-        resolve({ ...base, installed: false, authed: false, ready: false });
-        return;
-      }
-      // even a non-zero exit but no ENOENT means the binary exists
-      const version = spec.parseVersion(String(stdout || ''));
+    const path = resolvePath(spec.bin);
+    const command = path || executableForSpec(spec);
+    try {
+      execFile(command, spec.versionArgs, { timeout: 8000 }, (err, stdout, stderr) => {
+        const auth = authState(spec);
+        if (err) {
+          const code = (err as NodeJS.ErrnoException).code;
+          if (code === 'ENOENT' && !path) {
+            resolve({ ...base, installed: false, authed: auth.authed, authMethod: auth.method, ready: false });
+            return;
+          }
+          resolve({
+            ...base,
+            installed: Boolean(path) || code !== 'ENOENT',
+            path,
+            authed: auth.authed,
+            authMethod: auth.method,
+            ready: false,
+            error: String(stderr || err.message || code || 'not runnable').slice(0, 300),
+          });
+          return;
+        }
+        const version = spec.parseVersion(String(stdout || ''));
+        resolve({
+          ...base,
+          installed: true,
+          path,
+          version,
+          authed: auth.authed,
+          authMethod: auth.method,
+          ready: auth.authed,
+        });
+      });
+    } catch (err) {
       const auth = authState(spec);
       resolve({
         ...base,
-        installed: true,
-        path: resolvePath(spec.bin),
-        version,
+        installed: Boolean(path),
+        path,
         authed: auth.authed,
         authMethod: auth.method,
-        ready: auth.authed,
+        ready: false,
+        error: String((err as Error).message || err).slice(0, 300),
       });
-    });
+    }
   });
 }
 
@@ -255,7 +314,7 @@ export function runLocalAgent(
   const env = childEnv();
   return new Promise((resolve) => {
     // stdin:'ignore' so the agent doesn't stall waiting on piped input (e.g. `claude -p`'s 3s stdin wait).
-    const child = spawn(spec.bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(executableForSpec(spec), args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let errOut = '';
     let done = false;
@@ -316,7 +375,7 @@ export function localAgentChat(id: string, prompt: string, opts: { model?: strin
 
   const cleanup = () => { if (workDir) { try { rmSync(workDir, { recursive: true, force: true }); } catch { /* noop */ } } };
   return new Promise((resolve, reject) => {
-    const child = spawn(spec.bin, args, { env, stdio: [viaStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    const child = spawn(executableForSpec(spec), args, { env, stdio: [viaStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
     let out = '';
     let errOut = '';
     let done = false;

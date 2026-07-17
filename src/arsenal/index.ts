@@ -7,6 +7,8 @@
 import { EventEmitter } from 'eventemitter3';
 import { randomUUID } from 'crypto';
 import { execFile } from 'child_process';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { promisify } from 'util';
 import * as net from 'net';
 import * as dns from 'dns';
@@ -3041,11 +3043,38 @@ ${issues.length ? `Issues:\n${issues.join('\n')}` : '✓ No obvious issues'}`,
  */
 export async function isToolAvailable(command: string): Promise<boolean> {
   try {
-    await execFileAsync('which', [command], { timeout: 5000 });
+    await resolveCommandPath(command, 5000);
     return true;
   } catch {
     return false;
   }
+}
+
+async function resolveCommandPath(command: string, timeout: number): Promise<string> {
+  const finder = process.platform === 'win32' ? 'where.exe' : 'which';
+  try {
+    const { stdout } = await execFileAsync(finder, [command], { timeout });
+    const first = stdout.split(/\r?\n/).map(line => line.trim()).find(Boolean);
+    if (first) return first;
+  } catch {
+    // Fall back below on Windows; non-Windows callers will throw after this block.
+  }
+  if (process.platform === 'win32') {
+    const windowsRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+    const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
+    const candidateDirs = [
+      join(windowsRoot, 'System32'),
+      windowsRoot,
+      join(programFiles, 'Git', 'usr', 'bin'),
+    ];
+    for (const dir of candidateDirs) {
+      for (const ext of ['', '.exe', '.cmd', '.bat', '.com']) {
+        const candidate = join(dir, command.endsWith(ext) ? command : `${command}${ext}`);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  throw new Error(`not found: ${command}`);
 }
 
 /**

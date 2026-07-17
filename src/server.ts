@@ -12,6 +12,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { execFile, spawn } from 'child_process';
+import { existsSync } from 'fs';
 import { appendFile, mkdir, readFile, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { promisify } from 'util';
@@ -4325,14 +4326,14 @@ async function inspectToolAvailability(): Promise<Array<{ id: string; name: stri
   }];
   return Promise.all(adapters.map(async adapter => {
     try {
-      const { stdout } = await execFileAsync('which', [adapter.binary], { timeout: 1500 });
+      const path = await resolveCommandPath(adapter.binary);
       return {
         id: adapter.id,
         name: adapter.binary,
         displayName: adapter.name,
         binary: adapter.binary,
         available: true,
-        path: stdout.trim(),
+        path,
         category: adapter.category,
         risk: adapter.risk,
         execution: adapter.execution,
@@ -4363,6 +4364,33 @@ async function inspectToolAvailability(): Promise<Array<{ id: string; name: stri
   }));
 }
 
+async function resolveCommandPath(binary: string): Promise<string> {
+  const finder = process.platform === 'win32' ? 'where.exe' : 'which';
+  try {
+    const { stdout } = await execFileAsync(finder, [binary], { timeout: 1500 });
+    const first = stdout.split(/\r?\n/).map(line => line.trim()).find(Boolean);
+    if (first) return first;
+  } catch {
+    // Fall back below on Windows; non-Windows callers will throw after this block.
+  }
+  if (process.platform === 'win32') {
+    const windowsRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+    const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
+    const candidateDirs = [
+      join(windowsRoot, 'System32'),
+      windowsRoot,
+      join(programFiles, 'Git', 'usr', 'bin'),
+    ];
+    for (const dir of candidateDirs) {
+      for (const ext of ['', '.exe', '.cmd', '.bat', '.com']) {
+        const candidate = join(dir, binary.endsWith(ext) ? binary : `${binary}${ext}`);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  throw new Error(`not found: ${binary}`);
+}
+
 async function buildPreflightReport(): Promise<Record<string, unknown>> {
   const tools = await inspectToolAvailability();
   const llmConfig = config.getLLMConfig();
@@ -4378,10 +4406,14 @@ async function buildPreflightReport(): Promise<Record<string, unknown>> {
   const installedCommandReady = commandReadyTools.filter(tool => tool.available).length;
   const installedReadiness = commandReadyTools.length ? Math.round((installedCommandReady / commandReadyTools.length) * 100) : 0;
   const adapterCoverage = Math.min(100, Math.round((TOOL_ADAPTERS.length / FRONTIER_ARSENAL_MILESTONE) * 100));
+  const llmReady = Boolean(llmConfig.apiKey) || !providerNeedsApiKey(llmConfig.provider);
+  const llmDetail = llmReady
+    ? `${llmConfig.provider}:${llmConfig.model}${llmConfig.apiKey ? '' : ' (keyless)'}`
+    : 'No API key configured; local contracts and drills still work.';
   const checks = [
     { id: 'api', label: 'API server', status: 'ok', detail: `mode=${currentMode()}` },
     { id: 'storage', label: 'State storage', status: 'ok', detail: stateRoot() },
-    { id: 'llm', label: 'LLM provider', status: llmConfig.apiKey ? 'ok' : 'warn', detail: llmConfig.apiKey ? `${llmConfig.provider}:${llmConfig.model}` : 'No API key configured; local contracts and drills still work.' },
+    { id: 'llm', label: 'LLM provider', status: llmReady ? 'ok' : 'warn', detail: llmDetail },
     { id: 'tools-core', label: 'Core tools', status: missingRequired.length ? 'block' : 'ok', detail: missingRequired.length ? `Missing ${missingRequired.join(', ')}` : 'file, curl, and git detected' },
     { id: 'tools-recon', label: 'Recon tools', status: missingRecon.length ? 'warn' : 'ok', detail: missingRecon.length ? `Missing ${missingRecon.join(', ')}` : 'nmap and dig detected' },
     { id: 'arsenal-catalog', label: 'Tool adapter catalog', status: TOOL_ADAPTERS.length >= 45 ? 'ok' : 'warn', detail: `${TOOL_ADAPTERS.length}/${FRONTIER_ARSENAL_MILESTONE} wired / ${installedCommandReady}/${commandReadyTools.length} installed / ${missingHighValue.length} high-value missing` },
