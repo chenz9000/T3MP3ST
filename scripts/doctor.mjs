@@ -25,7 +25,7 @@ async function fileExists(path) {
 
 async function commandPath(binary) {
   try {
-    const { stdout } = await execFileAsync('which', [binary], { timeout: 1500 });
+    const { stdout } = await execFileAsync(process.platform === 'win32' ? 'where.exe' : 'which', [binary], { timeout: 1500 });
     return stdout.trim();
   } catch {
     return '';
@@ -57,7 +57,7 @@ function scriptExists(pkg, scriptName) {
 async function main() {
   const startedAt = new Date().toISOString();
   const major = Number(process.versions.node.split('.')[0]);
-  check('Node runtime is supported', major >= 18, `node ${process.version}`);
+  check('Node runtime is supported', major > 22 || (major === 22 && Number(process.versions.node.split('.')[1]) >= 19), `node ${process.version}`);
 
   const packageJsonExists = await fileExists('package.json');
   check('package.json exists', packageJsonExists);
