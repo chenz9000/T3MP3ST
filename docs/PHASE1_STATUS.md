@@ -7,7 +7,7 @@
 - Offline deployment preflight remains distinct from online ops:preflight; uses upstream Node >=22.19.0, Docker bind default and configuration discovery precedence. Does not read the repository .env, launch a server, or run security tools.
 - Existing doctor retains platform-specific command lookup; updates its outdated Node floor.
 ## Verification
-Original branch: six tests passed on Windows per owner output; 24/24 artifact checks previously passed on the old baseline. These results do not certify the updated branch. Updated unit suite has eight tests; execution environment unavailable during reconciliation, so runtime testing is pending.
+Original branch: six tests passed on Windows per owner output; 24/24 artifact checks previously passed on the old baseline. These results do not certify the updated branch. Updated unit suite: 8/8 passed on Linux Node v24.22.3 on 2026-12-01, using exact files fetched from this branch; offline preflight returned no configuration blockers. Windows owner output on 2026-12-01 shows Node v26.12.1, six old-baseline tests passed and 24 artifact checks passed; updated branch not yet target-verified. Dependencies, build and service runtime remain unverified.
 ## Use
 `node scripts/deployment-preflight.mjs --json`
 `node --test scripts/test-deployment-preflight.mjs`
