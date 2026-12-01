@@ -25,7 +25,7 @@ async function fileExists(path) {
 
 async function commandPath(binary) {
   try {
-    const { stdout } = await execFileAsync('which', [binary], { timeout: 1500 });
+    const { stdout } = await execFileAsync(process.platform === 'win32' ? 'where.exe' : 'which', [binary], { timeout: 1500 });
     return stdout.trim();
   } catch {
     return '';
