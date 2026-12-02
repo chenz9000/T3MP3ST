@@ -23,3 +23,8 @@ Do not merge, force-push or alter main without owner approval. No live mission o
 - Owner Windows evidence: npm build succeeded on previous main; local health endpoint returned operational, memory storage, and unconfigured OpenRouter. Codex CLI 0.172.0 and native executable independently reported ChatGPT login. Local agent discovery passed but ping failed with argument parsing error; separate status endpoint returned spawn codex ENOENT. Integration is not target-verified.
 - Health endpoint hardcodes 0.2.1 while package declares 1.0.0. Version reporting and safe diagnostic correction remain outstanding; no agent execution changes made. API authentication remains outstanding. Keep the service local and preserve sandbox and approval controls.
 - Next: pull consolidated main and run eight offline tests on Windows; review authentication and defensive deployment controls before further integration work.
+
+## Windows agent diagnostic iteration
+- Branch fix/windows-codex-status-diagnostics: corrected read-only GET /api/codex/status to reuse existing discovery on Windows for the default Codex command; unavailable or unknown version fails closed. Reports executionVerified=false and auth detection separately. Custom command and non-Windows paths unchanged.
+- Isolated mocked handler checks: 5/5 cases (Windows valid, absent, unknown version; Linux default; Windows custom). Exact source comparison confirms no code outside this GET handler changed. No full TypeScript build or target Windows execution performed.
+- Known unresolved: prompt argument parsing in execution path; do not infer operational integration from diagnostic success. No mission dispatch changes. Review API authentication, approval and scope enforcement before active integration.
