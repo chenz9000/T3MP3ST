@@ -17,3 +17,9 @@ The offline report is advisory, not a security boundary. Upstream release notes 
 1. Run updated offline tests and original artifact verification on Windows; verify doctor.
 2. Review local authentication, protected credentials, evidence audit and cancellation requirements against updated upstream before any further changes.
 Do not merge, force-push or alter main without owner approval. No live mission or external target testing authorized by this reconciliation.
+
+## Main consolidation — 2026-12-02
+- Owner approved promotion to main. Fast-forward from 29824d5625ede419ac8cdae418c8f4c72c6270f7 to a84ea695b90e8a27a1a607c74889723687aa505b verified; original feature branches retained.
+- Owner Windows evidence: npm build succeeded on previous main; local health endpoint returned operational, memory storage, and unconfigured OpenRouter. Codex CLI 0.172.0 and native executable independently reported ChatGPT login. Local agent discovery passed but ping failed with argument parsing error; separate status endpoint returned spawn codex ENOENT. Integration is not target-verified.
+- Health endpoint hardcodes 0.2.1 while package declares 1.0.0. Version reporting and safe diagnostic correction remain outstanding; no agent execution changes made. API authentication remains outstanding. Keep the service local and preserve sandbox and approval controls.
+- Next: pull consolidated main and run eight offline tests on Windows; review authentication and defensive deployment controls before further integration work.
