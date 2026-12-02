@@ -7142,9 +7142,19 @@ function codexUnavailable(res: Response, error: any): void {
 app.get('/api/codex/status', async (_req: Request, res: Response): Promise<void> => {
   try {
     const command = config.get('codex').command || 'codex';
-    const { stdout } = await execFileAsync(command, ['--version'], { timeout: 5000 });
+    // Status is discovery only: never infer execution readiness from a version check.
+    // The default Windows npm shim requires the existing platform-aware discovery path.
+    const detected = process.platform === 'win32' && command === 'codex'
+      ? (await detectLocalAgents()).find(agent => agent.id === 'codex')
+      : undefined;
+    if (process.platform === 'win32' && command === 'codex' && (!detected?.installed || !detected.version || detected.version === '?')) {
+      throw new Error('Codex version could not be verified by Windows executable discovery');
+    }
+    const stdout = detected?.version ?? (await execFileAsync(command, ['--version'], { timeout: 5000 })).stdout.trim();
     res.json({
       available: true,
+      executionVerified: false,
+      ...(detected ? { detectedPath: detected.path, authDetected: detected.authed } : {}),
       provider: 'codex',
       authMode: 'local-codex-account',
       tokenHandling: 'no token is accepted by or returned from T3MP3ST',
