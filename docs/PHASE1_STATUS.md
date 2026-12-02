@@ -28,3 +28,6 @@ Do not merge, force-push or alter main without owner approval. No live mission o
 - Owner validated GET /api/codex/status on fix/windows-codex-status-diagnostics: available=true, authDetected=true, version=0.172.0, detectedPath=codex.cmd, executionVerified=false. Previous status ENOENT no longer reproduced. Owner separately confirmed standalone Codex workspace file creation and readback.
 - Promoted the exact validated status handler to main (baaa33d63da5b307c65801098ab2800ffa0cc00e), preserving AGENTS.md and feature branches. Five mocked handler cases previously passed; full build output not supplied, but the corrected endpoint was target-verified by owner.
 - No dispatch or execution changes. Prompt parsing and agent inference remain unresolved. API authentication, scope enforcement, and accurate version reporting remain outstanding. Keep loopback-only and preserve sandbox and approval controls.
+
+## Owner regression verification — 2026-12-02
+- Owner provided Windows PowerShell output: npm.cmd run build completed without reported errors; node --test scripts/test-deployment-preflight.mjs passed 8/8, zero failures, 84.8834 ms. Local HEAD was not supplied; output is consistent with consolidated main. No new inference or mission execution verified.
