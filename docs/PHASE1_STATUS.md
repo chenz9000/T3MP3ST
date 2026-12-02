@@ -31,3 +31,8 @@ Do not merge, force-push or alter main without owner approval. No live mission o
 
 ## Owner regression verification — 2026-12-02
 - Owner provided Windows PowerShell output: npm.cmd run build completed without reported errors; node --test scripts/test-deployment-preflight.mjs passed 8/8, zero failures, 84.8834 ms. Local HEAD was not supplied; output is consistent with consolidated main. No new inference or mission execution verified.
+
+## Isolated defensive Codex diagnostic CLI
+- Added scripts/defensive-codex.mjs and scripts/test-defensive-codex.mjs. Standalone terminal interface supports three fixed benign tasks: connection marker, Windows diagnosis guidance, deployment verification guidance. No freeform prompts, mission dispatch, server API or target access. Explicit native executable path, shell=false, ephemeral read-only sandbox, isolated temporary workspace. Metadata-only logs under LOCALAPPDATA/T3MP3ST-defensive-diagnostics (home fallback). Ctrl+C requests cancellation; termination of descendant processes is not guaranteed. Timeout 90 seconds; output limit approximately 64 KiB. Error categories/exit codes only; raw stderr not persisted.
+- Linux Node v24.22.3: 9/9 tests passed using mock subprocesses. No actual model request or Windows execution performed. Existing application code untouched. Full War Room assistant UI and freeform repository analysis not implemented.
+- Next: Windows run nine mock tests, then validate the fixed connection-only diagnostic independently. Review security controls before broader integration. Main unchanged pending approval.
